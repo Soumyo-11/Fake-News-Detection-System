@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FactCheck Desk</title>
+<meta name="claude:search" content="A fake news checker web app. Paste a news link or article text to see whether it shows signs of potential fake news, then rate the tool and leave feedback. Clean white design with red accents.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--fg:#14171c;--mute:#5b6270;--line:#c9ced8;--red:#c81e1e;--green:#12703f;--soft:#f2f4f7;--on:#fff;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14171c;--fg:#f1f3f6;--mute:#a6adba;--line:#414855;--red:#ff6b61;--green:#52c98a;--soft:#1e232b;--on:#14171c}}
+:root[data-theme=dark]{--bg:#14171c;--fg:#f1f3f6;--mute:#a6adba;--line:#414855;--red:#ff6b61;--green:#52c98a;--soft:#1e232b;--on:#14171c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 Outfit,system-ui,sans-serif}
+header,main,footer{max-width:680px;margin:auto;padding:16px 20px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:4px solid var(--red)}
+header b{font-size:1.3rem;font-weight:800}
+nav a{color:var(--fg);margin-left:16px;text-decoration:none}
+h1{font-size:clamp(2rem,7vw,3.1rem);line-height:1.08;margin:28px 0 8px;font-weight:800}
+h2{font-size:1.35rem;margin:48px 0 8px}
+p{margin:6px 0}
+.mute{color:var(--mute);font-size:.9rem}
+label{display:block;font-weight:500;margin:18px 0 6px}
+input,textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px}
+textarea{min-height:150px;resize:vertical}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button{font:inherit;font-weight:500;cursor:pointer;border-radius:4px;border:1px solid var(--fg);background:var(--bg);color:var(--fg);padding:11px 22px}
+button.main{background:var(--red);border-color:var(--red);color:var(--on)}
+button:disabled{opacity:.6;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+#result{margin-top:24px;background:var(--soft);border-left:6px solid var(--line);padding:16px 20px}
+#result.bad{border-color:var(--red)}#result.ok{border-color:var(--green)}
+#result h3{margin:0 0 6px;font-size:1.5rem}
+.bad h3{color:var(--red)}.ok h3{color:var(--green)}
+#error{color:var(--red);min-height:1.5em}
+#scale{max-width:280px;margin:4px 0;background:var(--line)}
+#scale i{display:block;height:10px}
+.bad #scale i{background:var(--red)}.ok #scale i{background:var(--green)}
+.star{border:0;background:none;padding:0 3px;font-size:2rem;color:var(--line)}
+.star.on{color:var(--red)}
+li{margin:4px 0;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);margin-top:48px}
+</style>
+</head>
+<body>
+<header><b>FactCheck Desk</b><nav><a href="#check">Check</a><a href="#feedback">Feedback</a></nav></header>
+<main>
+<section id="check">
+<h1>Read it. Check it. Then share it.</h1>
+<p>Paste a news link, the article text, or both.</p>
+<label for="url">News link</label>
+<input id="url" type="text" inputmode="url" placeholder="https://example.com/story">
+<label for="text">News text</label>
+<textarea id="text" placeholder="Paste the headline or full article"></textarea>
+<p class="mute" id="count">0 characters</p>
+<div class="row"><button class="main" id="go">Check news</button><button id="clear">Clear</button></div>
+<p id="error" role="alert"></p>
+<div id="result" hidden aria-live="polite"><h3 id="verdict"></h3><div id="conf"><p id="confText"></p><div id="scale" aria-hidden="true"><i id="fill"></i></div></div><ul id="reasons"></ul><p class="mute" id="note"></p></div>
+</section>
+<section id="recentBox" hidden><h2>Your recent checks</h2><ul id="recent"></ul><button id="wipe">Clear history</button></section>
+<section id="tips"><h2>Before you forward it</h2>
+<ul><li>See if other trusted outlets report the same story.</li><li>Check the date. Old news often returns as new.</li><li>Read past the headline.</li><li>Look closely at the web address for odd spellings.</li></ul></section>
+<section id="feedback"><h2>How did we do?</h2>
+<div id="stars" role="group" aria-label="Rating out of 5"></div>
+<label for="comment">Your feedback</label>
+<textarea id="comment" style="min-height:90px" placeholder="Tell us what worked and what didn’t"></textarea>
+<div class="row"><button class="main" id="send">Send feedback</button></div>
+<p id="thanks" role="status"></p></section>
+</main>
+<footer class="mute">Results are a guide, not proof. Always confirm with reliable sources.</footer>
+<script>
+// Connect your backend here. Leave empty to run in demo mode.
+const API_URL = "";      // POST {url,text} -> {potentialFake:boolean, confidence:0..1, reasons:[string]}
+const FEEDBACK_URL = ""; // POST {rating,comment}
+
+const $ = id => document.getElementById(id);
+const load = () => { try { return JSON.parse(localStorage.getItem("history")) || []; } catch { return []; } };
+const save = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let history_ = load(), rating = 0, run = 0;
+
+function demoCheck(url, text){
+  const reasons = [];
+  if (/shocking|you won['’]t believe|miracle|secret they|100% true|exposed/i.test(text)) reasons.push("Uses sensational wording.");
+  if (/forward(ed)? (this|to)|share (this )?(now|before)|send to everyone/i.test(text)) reasons.push("Pushes you to share it quickly.");
+  if (/!{2,}|\?{3,}/.test(text) || (text.match(/\b[A-Z]{4,}\b/g)||[]).length > 4) reasons.push("Heavy use of capitals or punctuation.");
+  if (url){
+    const u = new URL(url);
+    if (u.protocol === "http:") reasons.push("The link is not secure (http).");
+    if (/(\.xyz|\.top|\.click|\.buzz)$/.test(u.hostname) || /^[\d.]+$/.test(u.hostname)) reasons.push("The web address looks unusual.");
+  }
+  // Demo stand-in for a model score: more warning signs, higher confidence.
+  const confidence = reasons.length >= 3 ? 0.9 : reasons.length === 2 ? 0.6 : 0.2;
+  return { potentialFake: reasons.length > 0, confidence, reasons };
+}
+
+function show(r){
+  const bad = r.potentialFake;
+  $("result").className = bad ? "bad" : "ok";
+  $("verdict").textContent = bad ? "Potential fake news" : "No warning signs found";
+  $("reasons").replaceChildren(...(r.reasons||[]).map(t => Object.assign(document.createElement("li"), {textContent:t})));
+  const c = r.confidence;
+  $("conf").hidden = typeof c !== "number";
+  if (typeof c === "number"){
+    const pct = Math.round(Math.min(Math.max(c, 0), 1) * 100);
+    $("confText").textContent = (API_URL ? "Model confidence: " : "Demo confidence: ") + pct + "%";
+    $("fill").style.width = pct + "%";
+  }
+  $("note").textContent = (bad ? "Verify this before you believe or share it." : "This does not confirm the story is true.") +
+    (API_URL ? "" : " Demo mode: only checks wording and the link’s address, not the facts or the linked page.");
+  $("result").hidden = false;
+  $("result").scrollIntoView({block:"nearest"});
+}
+
+function drawHistory(){
+  $("recentBox").hidden = !history_.length;
+  $("recent").replaceChildren(...history_.map(h => Object.assign(document.createElement("li"), {textContent:h.verdict + ": " + h.label})));
+}
+
+$("go").onclick = async () => {
+  let url = $("url").value.trim();
+  const text = $("text").value.trim();
+  $("error").textContent = ""; $("result").hidden = true;
+  if (!url && !text) return $("error").textContent = "Add a news link or some text first.";
+  if (url){
+    if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+    try { if (!new URL(url).hostname.includes(".")) throw 0; }
+    catch { return $("error").textContent = "That link doesn’t look right. Check the address."; }
+  }
+  const id = ++run;
+  $("go").disabled = true; $("go").textContent = "Checking…";
+  try {
+    let r;
+    if (API_URL){
+      const res = await fetch(API_URL, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({url,text})});
+      if (!res.ok) throw 0;
+      r = await res.json();
+    } else r = demoCheck(url, text);
+    if (id !== run) return;
+    show(r);
+    history_ = [{label:(url || text).slice(0,70), verdict:$("verdict").textContent}, ...history_].slice(0,5);
+    save("history", history_); drawHistory();
+  } catch { if (id === run) $("error").textContent = "The check didn’t finish. Please try again."; }
+  finally { $("go").disabled = false; $("go").textContent = "Check news"; }
+};
+
+$("text").oninput = () => $("count").textContent = $("text").value.length.toLocaleString() + " characters";
+$("clear").onclick = () => { run++; $("url").value = $("text").value = $("error").textContent = ""; $("result").hidden = true; $("text").oninput(); };
+$("wipe").onclick = () => { history_ = []; save("history", history_); drawHistory(); };
+
+const stars = [1,2,3,4,5].map(n => {
+  const b = Object.assign(document.createElement("button"), {className:"star", textContent:"★"});
+  b.setAttribute("aria-label", n + " stars");
+  b.onclick = () => paint(n);
+  $("stars").append(b); return b;
+});
+function paint(n){ rating = n; stars.forEach((s,i) => { s.classList.toggle("on", i < n); s.setAttribute("aria-pressed", i+1 === n); }); }
+
+$("send").onclick = async () => {
+  if (!rating) return $("thanks").textContent = "Pick a star rating first.";
+  const data = {rating, comment:$("comment").value.trim()};
+  try {
+    if (FEEDBACK_URL){
+      const res = await fetch(FEEDBACK_URL, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)});
+      if (!res.ok) throw 0;
+    } else save("feedback", data);
+    $("thanks").textContent = FEEDBACK_URL ? "Thanks for your feedback!" : "Thanks! Saved on this device (demo mode).";
+    $("comment").value = ""; paint(0);
+  } catch { $("thanks").textContent = "Feedback didn’t send. Please try again."; }
+};
+drawHistory();
+</script>
+</body>
+</html>
