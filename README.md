@@ -1,6 +1,6 @@
 # Fake News Detection System
 ## AI BASED FAKE NEWS DETECTION SYSTEM
-An AI-powered web application built by **Team Human Error** that analyzes news articles for misinformation by combining fake-news keyword detection with real-time verification via the **Google Gemini API** and a **Flask** backend.
+An AI-powered web application built by **Team Human Error** that analyzes news articles for misinformation by combining fake-news keyword detection with real-time verification via the **Google Gemini API** and a **Flask** backend. Our project aims to help users identify and distinguish between credible news and dubious news.
 
 ## Features
 
@@ -12,7 +12,7 @@ An AI-powered web application built by **Team Human Error** that analyzes news a
 ## Tech Stack
 
 - **Backend:** Python, Flask (Flask API)
-- **AI / Verification Engine:** Google Gemini API (``)
+- **AI / Verification Engine:** Google Gemini API (`Gemini Flash 3.5`)
 - **Frontend:** HTML, CSS, JavaScript
 
 ## Project Structure
@@ -35,10 +35,7 @@ python app.py
 3. **Gemini Fact Verification:** The article is sent to the Google Gemini API to evaluate factual consistency and verify claims against credible sources.
 4. **Result Output:** The combined assessment is returned via the Flask API and displayed on the webpage.
 
-## Team
+## Team Credits
 
-- **Team Human Error**
+- **By Team Human Error**
 
-## Disclaimer
-
-This tool is built as an AI-assisted verification aid. Always cross-check critical or breaking news with established primary news organizations and official sources.
