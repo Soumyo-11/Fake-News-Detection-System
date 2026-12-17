@@ -478,4 +478,111 @@ def check():
         return jsonify({**cached, "cached": True})
 
     article, warning = None, ""
-    if url and len(text)
+    if url and len(text) < 400:  # user didn't paste the full article, so read the link
+        try:
+            article = fetch_article(url)
+            article["text"] = article["text"][: MAX_TEXT_CHARS - len(text)]
+        except FetchError as e:
+            if not text:
+                return fail(f"{e} Try pasting the article text instead.", 422)
+            warning = f"{e} We checked only the text you pasted."
+
+    try:
+        raw, sources = ask_gemini(build_prompt(url, text, article))
+    except UserError as e:
+        return fail(e.message, e.status)
+    except GeminiError as e:
+        return fail(e.message, e.status)
+
+    result = to_frontend(raw, sources)
+    if warning:
+        result["reasons"].append(warning)
+    log.info("check host=%s fake=%s conf=%.2f", urlparse(url).hostname if url else "-", result["potentialFake"], result["confidence"])
+    cache_put(cache_key, result)
+    return jsonify(result)
+
+
+@app.post("/api/feedback")
+def feedback():
+    wait = retry_after(f"fb:{request.remote_addr}", 5)
+    if wait:
+        return fail("Too many submissions. Please wait a bit.", 429, retryAfter=wait)
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return fail("Invalid request.")
+    rating, comment = payload.get("rating"), payload.get("comment", "")
+    if isinstance(rating, bool) or not isinstance(rating, int) or not 1 <= rating <= 5:
+        return fail("Rating must be a whole number from 1 to 5.")
+    if not isinstance(comment, str):
+        return fail("Comment must be text.")
+    comment = comment.strip()[:1000]
+    with db() as con, con:
+        con.execute("INSERT INTO feedback (rating, comment) VALUES (?, ?)", (rating, comment))
+    log.info("feedback rating=%s comment=%r", rating, comment[:200])  # also in host logs, in case the disk is wiped
+    return jsonify(ok=True), 201
+
+
+@app.get("/api/feedback/stats")
+def feedback_stats():
+    with db() as con:
+        count, avg = con.execute("SELECT COUNT(*), AVG(rating) FROM feedback").fetchone()
+    return jsonify(count=count, average=round(avg, 2) if avg else None)
+
+
+# --------------------------------------------------------------------------
+# Headers and error pages
+# --------------------------------------------------------------------------
+@app.after_request
+def add_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
+    )
+    if request.is_secure:
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    if request.path.startswith(("/api/", "/verify")):
+        resp.headers["Cache-Control"] = "no-store"
+    origin = request.headers.get("Origin")
+    if origin and origin in CORS_ORIGINS:
+        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        resp.headers["Vary"] = "Origin"
+    return resp
+
+
+@app.route("/api/<path:_>", methods=["OPTIONS"])
+@app.route("/verify", methods=["OPTIONS"])
+def preflight(**_):
+    return "", 204
+
+
+@app.errorhandler(HTTPException)
+def http_error(e):
+    if request.path.startswith(("/api/", "/verify", "/health", "/gemini-test")):
+        msg = "That request is too large." if e.code == 413 else e.description
+        return fail(msg, e.code or 500)
+    return e
+
+
+@app.errorhandler(Exception)
+def unexpected(e):
+    log.exception("Unhandled error")
+    return fail("Something went wrong on the server. Please try again.", 500)
+
+
+init_db()
+
+if not GEMINI_API_KEY:
+    log.warning("GEMINI_API_KEY is missing. Add it to .env (local) or the host's environment variables (live).")
+
+if __name__ == "__main__":
+    app.run(
+        host="0.0.0.0" if os.getenv("HOST_PUBLIC") == "1" else "127.0.0.1",
+        port=int(os.getenv("PORT", "5000")),
+        debug=os.getenv("FLASK_DEBUG", "0") == "1",
+    )
