@@ -71,8 +71,9 @@ footer{border-top:1px solid var(--line);margin-top:48px}
 <footer class="mute">Results are a guide, not proof. Always confirm with reliable sources.</footer>
 <script>
 // Connect your backend here. Leave empty to run in demo mode.
-const API_URL = "";      // POST {url,text} -> {potentialFake:boolean, confidence:0..1, reasons:[string]}
-const FEEDBACK_URL = ""; // POST {rating,comment}
+const API_URL = "http://localhost:8001/api/analyze";
+const FEEDBACK_URL = "http://localhost:8001/api/feedback";
+
 
 const $ = id => document.getElementById(id);
 const load = () => { try { return JSON.parse(localStorage.getItem("history")) || []; } catch { return []; } };
