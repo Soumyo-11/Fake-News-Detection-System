@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f7fb">
+<title>Fake Buster | News Credibility Checker</title>
+<meta name="description" content="Check news headlines, URLs and claims for possible misinformation warning signs.">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/"><span class="brand-mark">FB</span> Fake Buster</a><span class="top-note">AI-assisted news checker</span></header>
+<main class="container">
+<section class="intro"><div class="eyebrow">PAUSE · CHECK · SHARE RESPONSIBLY</div>
+<h1>Think before you <span>believe.</span></h1>
+<p>Check a news headline, URL or key claims. Fake Buster highlights possible warning signs and suggests what to verify next.</p></section>
+<section class="workspace">
+<form id="analysis-form" class="input-card">
+<div class="card-heading"><h2>01. Enter news details</h2><span>Fill any field</span></div>
+<label for="headline">News headline</label><input id="headline" maxlength="1200" placeholder="Paste the news headline...">
+<label for="url">News URL</label><input id="url" maxlength="1500" placeholder="https://example.com/news">
+<label for="points">Claims or key points</label><textarea id="points" rows="5" maxlength="5000" placeholder="Paste the main claims or points you want to examine..."></textarea>
+<div class="form-foot"><span class="privacy-note">Your API key stays on the server.</span><button id="analyze-btn" type="submit">Analyse news →</button></div>
+<p id="form-error" class="error" role="alert" hidden></p>
+</form>
+<aside class="side-card"><div class="side-icon">✦</div><h3>What does it examine?</h3>
+<ul><li>Headline wording and unsupported claims</li><li>Potential URL warning signs</li><li>Red flags and positive signals in supplied text</li><li>Practical ways to verify the story</li></ul>
+<div class="side-tip"><strong>Keep in mind</strong><p>A warning sign is not proof of fake news. AI can make mistakes, so check reliable sources.</p></div></aside>
+</section>
+<section id="result-section" class="result-section" hidden aria-live="polite">
+<div class="result-heading"><h2>02. Analysis results</h2><span id="mode-pill">DEMO MODE</span></div>
+<div class="result-card"><div class="result-main"><div class="result-description"><small>PRELIMINARY ASSESSMENT</small><h3 id="verdict">Needs verification</h3><p id="summary"></p></div>
+<div class="score-wrap"><div class="score-ring" id="score-ring"><span id="score">0</span><small>/100</small></div><span>Assessment confidence</span></div></div>
+<p id="confidence-note" class="confidence-note"></p>
+<div class="result-columns"><div><h4>🔴 Potential red flags</h4><ul id="red-flags"></ul></div><div><h4>🟢 Positive signals</h4><ul id="positive-signals"></ul></div></div>
+<div class="checks"><h4>What to check next</h4><ol id="checks-list"></ol></div></div>
+<p class="disclaimer">The score reflects confidence in the preliminary assessment, not the probability that news is true or false. Fake Buster does not independently verify articles or URLs.</p>
+</section>
+<footer>Fake Buster · Student project · Think critically before sharing news</footer>
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body></html>
