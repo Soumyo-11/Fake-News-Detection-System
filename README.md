@@ -20,7 +20,9 @@ An AI-powered web application built by **Team Human Error** that analyzes news a
 ```text
 Fake-News-Detection-System/
 ├── app.py                  # Flask server, API routes, and Gemini integration
-└── README.md               # more changes after frontend and backend fully prepared
+└── README.md
+dataset.csv to store all user input
+
 ```
 
 ```bash
