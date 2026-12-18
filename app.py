@@ -9,7 +9,7 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024
 logging.basicConfig(level=logging.INFO)
 API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
 INSTRUCTIONS = """You are Fake Buster, a cautious news credibility assistant.
 Assess only the supplied headline, URL text and claims. Do not claim you opened
